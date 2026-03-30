@@ -1,0 +1,28 @@
+# nixpacks.toml — Railway build configuration
+# Installs Python 3.11 + Node.js 20 (needed for mcporter/Weibo)
+
+[phases.setup]
+nixPkgs = [
+    "python311",
+    "nodejs_20",
+    "npm-9_x",     # Node package manager for mcporter
+    "ffmpeg",      # optional: Xiaoyuzhou podcast transcription
+]
+
+[phases.install]
+cmds = [
+    # Install the agent_reach package itself (provides XHS formatter)
+    "pip install -e .",
+    # Install FastAPI backend dependencies
+    "pip install fastapi 'uvicorn[standard]' pydantic miku_ai",
+    # Install Weibo MCP server
+    "pip install git+https://github.com/Panniantong/mcp-server-weibo.git",
+    # Install mcporter CLI (bridges Python → MCP servers)
+    "npm install -g mcporter",
+]
+
+[phases.build]
+cmds = []
+
+[start]
+cmd = "bash backend/start.sh"

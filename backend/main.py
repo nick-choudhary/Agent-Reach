@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import os
+import shutil
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from fastapi import FastAPI, Query
@@ -26,6 +28,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .models import PlatformStatus, SearchResponse, SearchResult
 from .fetchers import xiaohongshu, weibo, bilibili, wechat
+
+# XHS requires mcporter + a running Docker container (xiaohongshu-mcp).
+# On Railway, Docker-in-Docker is not available, so we disable it at startup
+# rather than having every search request fail with a confusing error.
+_XHS_AVAILABLE = bool(shutil.which("mcporter"))
 
 logger = logging.getLogger("agent_reach.backend")
 
@@ -47,18 +54,29 @@ app.add_middleware(
 # Platform registry
 # Each entry: (platform_id, fetch_fn)
 # ---------------------------------------------------------------------------
-PLATFORM_REGISTRY: dict[str, Callable] = {
-    "xhs": xiaohongshu.fetch,
+_BASE_REGISTRY: dict[str, Callable] = {
     "weibo": weibo.fetch,
     "bilibili": bilibili.fetch,
     "wechat": wechat.fetch,
 }
+# XHS only registered when mcporter is present (not available on Railway)
+if _XHS_AVAILABLE:
+    _BASE_REGISTRY["xhs"] = xiaohongshu.fetch
+
+PLATFORM_REGISTRY: dict[str, Callable] = _BASE_REGISTRY
 
 PLATFORM_DISPLAY = {
     "xhs": "小红书",
     "weibo": "微博",
     "bilibili": "B站",
     "wechat": "微信公众号",
+}
+
+PLATFORM_NOTES = {
+    "xhs": None if _XHS_AVAILABLE else "Requires Docker — disabled on Railway",
+    "weibo": None,
+    "bilibili": None,
+    "wechat": None,
 }
 
 # Per-platform timeout in seconds
@@ -168,13 +186,19 @@ async def search(
 @app.get("/health")
 async def health():
     """Quick liveness check."""
-    return {"status": "ok"}
+    return {"status": "ok", "active_platforms": list(PLATFORM_REGISTRY.keys())}
 
 
 @app.get("/platforms")
 async def list_platforms():
-    """List all supported platforms and their display names."""
+    """List all supported platforms, their display names, and availability."""
+    all_platforms = ["xhs", "weibo", "bilibili", "wechat"]
     return {
-        pid: {"name": PLATFORM_DISPLAY[pid], "timeout": PLATFORM_TIMEOUT[pid]}
-        for pid in PLATFORM_REGISTRY
+        pid: {
+            "name": PLATFORM_DISPLAY[pid],
+            "timeout": PLATFORM_TIMEOUT.get(pid, 15),
+            "available": pid in PLATFORM_REGISTRY,
+            "note": PLATFORM_NOTES.get(pid),
+        }
+        for pid in all_platforms
     }
