@@ -1,0 +1,28 @@
+# Agent-Reach Trip Advisor Backend
+# Install with: pip install -r backend/requirements.txt
+
+# Web framework
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+
+# Data validation
+pydantic>=2.0.0
+
+# ---- Platform dependencies ----
+
+# Bilibili: uses stdlib urllib only — no extra deps
+
+# XiaoHongShu: needs mcporter CLI (npm) + xiaohongshu-mcp (Docker)
+#   npm install -g mcporter
+#   docker run -d --name xiaohongshu-mcp -p 18060:18060 xpzouying/xiaohongshu-mcp
+#   mcporter config add xiaohongshu http://localhost:18060/mcp
+
+# Weibo: needs mcporter CLI + mcp-server-weibo
+#   pip install git+https://github.com/Panniantong/mcp-server-weibo.git
+#   mcporter config add weibo --command 'mcp-server-weibo'
+
+# WeChat article search
+miku_ai
+
+# Agent-Reach core (for XHS formatter)
+# Already installed if you ran: pip install -e .
