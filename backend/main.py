@@ -29,10 +29,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from .models import PlatformStatus, SearchResponse, SearchResult
 from .fetchers import xiaohongshu, weibo, bilibili, wechat
 
-# XHS requires mcporter + a running Docker container (xiaohongshu-mcp).
-# On Railway, Docker-in-Docker is not available, so we disable it at startup
-# rather than having every search request fail with a confusing error.
-_XHS_AVAILABLE = bool(shutil.which("mcporter"))
+# XHS is enabled when:
+#   - mcporter CLI is installed, AND
+#   - XHS_MCP_URL env var is set (points to the xiaohongshu-mcp Docker container)
+#     OR we're on a local/VPS machine where localhost:18060 is the default.
+#
+# Railway:  set XHS_MCP_URL=http://xiaohongshu-mcp.railway.internal:18060/mcp
+# Contabo:  set XHS_MCP_URL=http://localhost:18060/mcp  (or just run Docker locally)
+_XHS_MCP_URL = os.environ.get("XHS_MCP_URL", "")
+_XHS_AVAILABLE = bool(shutil.which("mcporter")) and bool(_XHS_MCP_URL)
+_XHS_DISABLED_REASON = (
+    None if _XHS_AVAILABLE
+    else "mcporter not installed" if not shutil.which("mcporter")
+    else "XHS_MCP_URL env var not set — point it to your xiaohongshu-mcp container"
+)
 
 logger = logging.getLogger("agent_reach.backend")
 
@@ -73,7 +83,7 @@ PLATFORM_DISPLAY = {
 }
 
 PLATFORM_NOTES = {
-    "xhs": None if _XHS_AVAILABLE else "Requires Docker — disabled on Railway",
+    "xhs": None if _XHS_AVAILABLE else _XHS_DISABLED_REASON,
     "weibo": None,
     "bilibili": None,
     "wechat": None,
